@@ -1,5 +1,8 @@
+import { loadEnv } from "../env.js";
 import { createLocalEscrow } from "./local.js";
 import { createStellarEscrow } from "./stellar.js";
+
+loadEnv();
 
 /** Opens the escrow backend named by SALT_ESCROW: "local" (the default, simulated) or "stellar". */
 export async function openEscrow({ file = null } = {}) {
