@@ -12,9 +12,12 @@
     "demo": "node src/demo.js",
     "test": "node --test",
     "test:escrow": "SALT_ESCROW=stellar node --test test/stellar-escrow.test.js",
-    "reset": "node -e \"require('node:fs').rmSync('data', { recursive: true, force: true })\""
+    "reset": "node -e \"require('node:fs').rmSync('data', { recursive: true, force: true })\"",
+    "testnet:setup": "node scripts/testnet-setup.js",
+    "deploy:testnet": "node scripts/deploy-testnet.js"
   },
   "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
     "express": "^5.3.0"
   }
 }

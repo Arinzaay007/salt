@@ -2,7 +2,7 @@
 //
 // The agent, the vendor and the dashboard only touch an escrow through these
 // four calls. Two backends implement them: local.js (simulated, works today)
-// and stellar.js (Stellar testnet, not wired yet).
+// and stellar.js (Stellar testnet, Soroban contract).
 //
 //   createEscrow({ buyer, vendor, amount, ruleHash, deadline }) -> Promise<Escrow>
 //   release(id, proofHash)                                      -> Promise<Escrow>

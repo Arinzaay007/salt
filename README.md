@@ -2,7 +2,7 @@
 
 SALT is a small pay-on-proof escrow demo for AI agents that call paid APIs on Stellar. Before a call, an agent checks the owner's spending rules and locks the quoted amount in escrow. A response that matches the owner's delivery rule triggers a release; a failed response or timeout triggers a refund.
 
-**Today this repo is a local, simulated demo. The Stellar/Soroban escrow is a clearly marked, unimplemented hand-off for our teammate `demon`. The demo does not move XLM, create a Stellar transaction, or use a wallet.** There are no fake transaction hashes. A working Stellar testnet integration, contract ID and real testnet transaction hashes are still required before we can claim on-chain functionality or submit on-chain evidence.
+**The escrow runs on Stellar testnet.** A Soroban contract custodies the locked XLM, releases it to the vendor on proof of delivery, and refunds the agent on failure or timeout. Deployed contract: [`CBT6YILLY5RVRBSFQWWPDPLRZXPC6EWBLDD2YW26RGCSPTGTNFE2NYM6`](https://stellar.expert/explorer/testnet/contract/CBT6YILLY5RVRBSFQWWPDPLRZXPC6EWBLDD2YW26RGCSPTGTNFE2NYM6) — full transaction evidence is in [`contracts/README.md`](contracts/README.md). Testnet XLM has no value and the adapter refuses mainnet. With no configuration, `npm run demo` still runs the same flow against a local simulation so anyone can try it without accounts.
 
 ## Who it's for
 
@@ -58,7 +58,7 @@ Amounts are decimal strings in XLM and are converted to integer stroops for calc
 
 Local policy/history files are not an owner-authentication system. This is a single-process development demo, not a hardened multi-user service.
 
-## Escrow interface and Soroban hand-off
+## Escrow interface and Stellar testnet
 
 The rest of the code talks to the four-method interface documented in `src/escrow/interface.js`:
 
@@ -69,13 +69,24 @@ refund(id, reason)
 getEscrow(id)
 ```
 
-`src/escrow/local.js` implements it as a **simulation**, persisted by `npm start` under ignored `data/`. `src/escrow/stellar.js` is deliberately **not wired**: setting `SALT_ESCROW=stellar` fails closed. `contracts/README.md` records the expected contract behavior and the hand-off. Do not treat local IDs, amounts or null transaction fields as on-chain evidence.
+`src/escrow/local.js` implements it as a **simulation** for the zero-config demo. `src/escrow/stellar.js` implements it against the deployed Soroban contract on **Stellar testnet**: setting `SALT_ESCROW=stellar` (with `.env` configured) locks, releases and refunds real testnet XLM, and the dashboard shows the real transaction hashes.
 
-The intended Stellar adapter is testnet-only and must use environment-provided credentials; no secret or private key belongs in this repo. See [`contracts/README.md`](contracts/README.md) for the hand-off. Until that integration runs, this repo does not satisfy the hackathon's on-chain evidence requirement.
+To run on testnet:
+
+```sh
+npm run testnet:setup   # fresh friendbot-funded testnet accounts -> .env
+# point SALT_STELLAR_CONTRACT_ID in .env at the deployed contract above,
+# or build + deploy your own (see contracts/README.md)
+set -a; . ./.env; set +a
+SALT_ESCROW=stellar npm run test:escrow   # acceptance test against testnet
+SALT_ESCROW=stellar npm start             # dashboard flow on testnet
+```
+
+Keys come from the environment only; no secret belongs in this repo. See [`contracts/README.md`](contracts/README.md) for the contract behavior, deployed evidence and redeploy steps.
 
 ## Honest limits
 
-- **No Stellar transaction is made today.** No Soroban contract, account funding, wallet signing, testnet transaction, contract ID or on-chain proof is included. The simulated escrow and its IDs are not on-chain.
+- **Testnet only.** The contract is deployed on Stellar testnet with valueless test XLM; nothing here has run on mainnet, and the adapter refuses a mainnet passphrase. The default local demo remains a simulation — its IDs are not on-chain.
 - The owner's policy is local configuration, not enforced by a deployed contract or authenticated owner account. A restarted local demo reads `data/`; it does not provide tamper-proof storage.
 - The vendor/agent sample runs in one process, the demo vendor's quote is fixed, and a response hash does not prove truth, authorship or transport integrity. The delivery-rule check is only a check of the agreed response shape.
 - The demo does not implement general-purpose crypto escrow, production key management, dispute resolution, TLSNotary, multi-vendor settlement or concurrent multi-user authorization.
@@ -90,10 +101,13 @@ src/agent.js             quote → policy → lock → call → verify → settl
 src/delivery-rule.js     canonical rule hash and raw-response check
 src/escrow/interface.js  exact four-method adapter contract
 src/escrow/local.js      simulated implementation used by the demo
-src/escrow/stellar.js    TODO hand-off; fails closed
+src/escrow/stellar.js    Stellar testnet adapter (Soroban contract)
+src/stellar-submit.js    submit + confirm, incl. fee-bump for testnet rent
 src/dashboard.js         JSON state and purchase routes
 public/index.html        responsive dashboard
-contracts/README.md      Soroban integration hand-off
+contracts/salt-escrow/   Soroban escrow contract (Rust)
+contracts/README.md      deployed evidence + reproduce steps
+scripts/                 testnet account setup + contract deploy
 ```
 
 SALT is original work for this project and is not a copy of another product.

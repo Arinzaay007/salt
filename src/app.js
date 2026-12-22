@@ -20,10 +20,24 @@ export async function startSalt({
   policy = loadPolicy(join(import.meta.dirname, "../policy.json")),
   agentAccount = process.env.SALT_AGENT_ACCOUNT || "demo-agent",
   vendorAccount = process.env.SALT_VENDOR_ACCOUNT || "demo-vendor",
-  deadlineSeconds = Number(process.env.SALT_DEADLINE_SECONDS || 5),
+  // On-chain settlement takes a few ledgers, so stellar mode needs a
+  // longer vendor deadline than the in-memory demo.
+  deadlineSeconds = Number(
+    process.env.SALT_DEADLINE_SECONDS || (process.env.SALT_ESCROW === "stellar" ? 180 : 5),
+  ),
 } = {}) {
   if (!Number.isInteger(deadlineSeconds) || deadlineSeconds < 1) {
     throw new Error("SALT_DEADLINE_SECONDS must be a whole number of seconds, 1 or more.");
+  }
+  // policy.json names the demo vendor account; when real (testnet) accounts
+  // are configured, the approved vendor is that account instead.
+  if (vendorAccount !== "demo-vendor") {
+    policy = {
+      ...policy,
+      approvedVendors: policy.approvedVendors.map((vendor) =>
+        vendor.account === "demo-vendor" ? { ...vendor, account: vendorAccount } : vendor,
+      ),
+    };
   }
   escrow ??= await openEscrow({ file: dataDir && join(dataDir, "local-escrows.json") });
   await escrow.getEscrow("0"); // Fails here, before anything starts, if the backend can't be read.
