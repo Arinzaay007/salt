@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>SALT — Secure Agent Lock Trust</title>
+<style>body{font-family:system-ui;margin:2rem;background:#0b0f14;color:#e8eef4}
+table{border-collapse:collapse}td,th{border:1px solid #2a3644;padding:.4rem .7rem}</style>
+</head><body>
+<h1>SALT — Secure Agent Lock Trust</h1>
+<p>Pay-on-proof escrow for AI agents on Stellar. Escrows:</p>
+<table><thead><tr><th>ID</th><th>Vendor</th><th>Amount</th><th>Status</th><th>Tx</th></tr></thead>
+<tbody id="rows"></tbody></table>
+<script>
+fetch('/escrows').then(r=>r.json()).then(list=>{
+  document.getElementById('rows').innerHTML = list.map(e=>
+   `<tr><td>${e.id.slice(0,8)}</td><td>${e.vendor}</td><td>${e.amount}</td><td>${e.status}</td><td>${e.txHash||''}</td></tr>`).join('')
+   || '<tr><td colspan="5">No escrows yet — run npm run demo</td></tr>';
+});
+</script></body></html>

@@ -1,0 +1,10 @@
+{
+  "description": "SALT \u2014 Secure Agent Lock Trust: pay-on-proof escrow for AI agents on Stellar",
+  "name": "salt",
+  "scripts": {
+    "demo": "node src/demo.js",
+    "start": "node src/server.js"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
