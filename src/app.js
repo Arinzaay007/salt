@@ -2,6 +2,7 @@ import { join } from "node:path";
 import express from "express";
 import { createAgent } from "./agent.js";
 import { createDashboard } from "./dashboard.js";
+import { loadEnv } from "./env.js";
 import { openEscrow } from "./escrow/index.js";
 import { createJournal } from "./journal.js";
 import { loadPolicy } from "./policy.js";
@@ -18,14 +19,17 @@ export async function startSalt({
   dataDir = null,
   escrow = null,
   policy = loadPolicy(join(import.meta.dirname, "../policy.json")),
-  agentAccount = process.env.SALT_AGENT_ACCOUNT || "demo-agent",
-  vendorAccount = process.env.SALT_VENDOR_ACCOUNT || "demo-vendor",
+  agentAccount = null,
+  vendorAccount = null,
   // On-chain settlement takes a few ledgers, so stellar mode needs a
   // longer vendor deadline than the in-memory demo.
   deadlineSeconds = Number(
     process.env.SALT_DEADLINE_SECONDS || (process.env.SALT_ESCROW === "stellar" ? 180 : 5),
   ),
 } = {}) {
+  if (process.env.SALT_ESCROW === "stellar") loadEnv();
+  agentAccount ??= process.env.SALT_AGENT_ACCOUNT || "demo-agent";
+  vendorAccount ??= process.env.SALT_VENDOR_ACCOUNT || "demo-vendor";
   if (!Number.isInteger(deadlineSeconds) || deadlineSeconds < 1) {
     throw new Error("SALT_DEADLINE_SECONDS must be a whole number of seconds, 1 or more.");
   }
