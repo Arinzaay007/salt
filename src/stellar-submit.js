@@ -48,7 +48,19 @@ export async function submitSoroban({ server, signer, passphrase, tx, sim }) {
     prepared.sign(signer);
   }
 
-  const sent = await server.sendTransaction(prepared);
+  // The hash is known before submission, so even a network failure while
+  // sending is recoverable: the caller can look the transaction / escrow
+  // up instead of assuming nothing was locked.
+  const preparedHash = prepared.hash().toString("hex");
+  let sent;
+  try {
+    sent = await server.sendTransaction(prepared);
+  } catch (error) {
+    throw ambiguousError(
+      `Stellar send outcome unknown (${error.message}); transaction ${preparedHash} may have landed.`,
+      preparedHash,
+    );
+  }
   if (sent.status === "ERROR") {
     throw new Error(`Stellar send failed: ${JSON.stringify(sent.errorResult ?? sent)}`);
   }
@@ -63,5 +75,20 @@ export async function submitSoroban({ server, signer, passphrase, tx, sim }) {
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error(`Timed out waiting for Stellar transaction ${hash}; check it before retrying.`);
+  throw ambiguousError(
+    `Timed out waiting for Stellar transaction ${hash}; it may still land.`,
+    hash,
+  );
+}
+
+/**
+ * An error whose on-chain outcome is unknown: the transaction may have
+ * landed even though confirmation failed. Callers must recover by lookup
+ * (e.g. get_by_ref for escrow creation), never by blind retry.
+ */
+export function ambiguousError(message, hash) {
+  const error = new Error(message);
+  error.ambiguous = true;
+  error.hash = hash ?? null;
+  return error;
 }

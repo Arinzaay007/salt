@@ -31,6 +31,7 @@ import {
   assertNewEscrow,
   assertRefundReason,
 } from "./interface.js";
+import { randomBytes } from "node:crypto";
 import { nowSeconds } from "../time.js";
 import { submitSoroban } from "../stellar-submit.js";
 
@@ -93,6 +94,9 @@ export async function createStellarEscrow(env = process.env) {
     try {
       return await submitSoroban({ server, signer, passphrase, tx, sim });
     } catch (error) {
+      // Preserve ambiguity: a submitted-but-unconfirmed transaction may
+      // have landed, so callers recover by lookup instead of retrying.
+      if (error.ambiguous) throw error;
       throw mapContractError(error.message);
     }
   }
@@ -105,6 +109,13 @@ export async function createStellarEscrow(env = process.env) {
     return record ? toEscrow(record) : null;
   }
 
+  async function getEscrowByRef(clientRef) {
+    const record = await read("get_by_ref", [
+      nativeToScVal(Buffer.from(clientRef, "hex"), { type: "bytes" }),
+    ]);
+    return record ? toEscrow(record) : null;
+  }
+
   async function settle(id, method, args, check) {
     const existing = await getEscrow(id);
     if (!existing) throw new EscrowError("NOT_FOUND", `There is no escrow ${id}.`);
@@ -112,7 +123,22 @@ export async function createStellarEscrow(env = process.env) {
       throw new EscrowError("NOT_LOCKED", `Escrow ${id} is already ${existing.status}.`);
     }
     if (check) check(existing);
-    const { hash, value } = await invoke(method, args);
+    let hash;
+    let value;
+    try {
+      ({ hash, value } = await invoke(method, args));
+    } catch (error) {
+      if (!error.ambiguous) throw error;
+      // Settlement may have landed despite the timeout: re-read before
+      // reporting failure, so a settled escrow is never reported locked.
+      const after = await getEscrow(id).catch(() => null);
+      if (after && after.status !== "locked") {
+        after.settleTx = error.hash ?? null;
+        after.lockTx = existing.lockTx;
+        return after;
+      }
+      throw error;
+    }
     const escrow = value ? toEscrow(value) : { ...existing };
     escrow.settleTx = hash;
     escrow.lockTx = existing.lockTx;
@@ -131,15 +157,27 @@ export async function createStellarEscrow(env = process.env) {
       if (signer && buyer !== signer.publicKey()) {
         throw new EscrowError("BAD_INPUT", "buyer must be the account whose secret is in SALT_AGENT_SECRET.");
       }
-      const { hash, value } = await invoke("create", [
-        new Address(buyer).toScVal(),
-        new Address(vendor).toScVal(),
-        nativeToScVal(BigInt(amount), { type: "i128" }),
-        nativeToScVal(Buffer.from(ruleHash, "hex"), { type: "bytes" }),
-        nativeToScVal(BigInt(deadline), { type: "u64" }),
-      ]);
-      const escrow = toEscrow(value);
-      escrow.lockTx = hash;
+      // Idempotency reference chosen BEFORE submitting. If confirmation
+      // times out ambiguously, the escrow is recovered by this ref
+      // (get_by_ref) instead of being stranded untracked or double-locked
+      // by a blind retry. The contract also returns the existing escrow
+      // if create is ever repeated with the same ref and terms.
+      const clientRef = randomBytes(32).toString("hex");
+      const { hash, value } = await createWithRecovery({
+        submit: () =>
+          invoke("create", [
+            new Address(buyer).toScVal(),
+            new Address(vendor).toScVal(),
+            nativeToScVal(BigInt(amount), { type: "i128" }),
+            nativeToScVal(Buffer.from(ruleHash, "hex"), { type: "bytes" }),
+            nativeToScVal(BigInt(deadline), { type: "u64" }),
+            nativeToScVal(Buffer.from(clientRef, "hex"), { type: "bytes" }),
+          ]),
+        lookup: () => getEscrowByRef(clientRef),
+      });
+      const escrow = value && value.rule_hash !== undefined ? toEscrow(value) : value;
+      escrow.lockTx = hash ?? escrow.lockTx ?? null;
+      escrow.clientRef = clientRef;
       return escrow;
     },
 
@@ -169,7 +207,37 @@ export async function createStellarEscrow(env = process.env) {
     },
 
     getEscrow,
+    getEscrowByRef,
   };
+}
+
+/**
+ * Submit an escrow creation; on an ambiguous failure (submitted but
+ * unconfirmed) recover by looking the escrow up via its client ref,
+ * polling briefly because the transaction may land seconds later.
+ * Returns { hash, value } where value is the contract record (normal
+ * path) or the recovered app-shape escrow. Non-ambiguous errors and
+ * unrecoverable ambiguity rethrow — ambiguity is never reported as
+ * "nothing was locked".
+ */
+export async function createWithRecovery({
+  submit,
+  lookup,
+  attempts = 10,
+  delayMs = 1500,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
+  try {
+    return await submit();
+  } catch (error) {
+    if (!error.ambiguous) throw error;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const recovered = await lookup().catch(() => null);
+      if (recovered) return { hash: error.hash ?? null, value: recovered };
+      if (attempt < attempts - 1) await sleep(delayMs);
+    }
+    throw error;
+  }
 }
 
 /** Convert the contract's Escrow struct (native JS form) to the app shape. */
@@ -191,6 +259,7 @@ function toEscrow(record) {
     // them null rather than inventing values.
     lockTx: null,
     settleTx: null,
+    clientRef: record.client_ref ? bytesToHex(record.client_ref) : null,
   };
 }
 

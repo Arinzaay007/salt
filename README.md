@@ -2,13 +2,68 @@
 
 SALT is a small pay-on-proof escrow demo for AI agents that call paid APIs on Stellar. Before a call, an agent checks the owner's spending rules and locks the quoted amount in escrow. A response that matches the owner's delivery rule triggers a release; a failed response or timeout triggers a refund.
 
-**The escrow runs on Stellar testnet.** A Soroban contract custodies the locked XLM, releases it to the vendor on proof of delivery, and refunds the agent on failure or timeout. Deployed contract: [`CBT6YILLY5RVRBSFQWWPDPLRZXPC6EWBLDD2YW26RGCSPTGTNFE2NYM6`](https://stellar.expert/explorer/testnet/contract/CBT6YILLY5RVRBSFQWWPDPLRZXPC6EWBLDD2YW26RGCSPTGTNFE2NYM6) — full transaction evidence is in [`contracts/README.md`](contracts/README.md). Testnet XLM has no value and the adapter refuses mainnet. With no configuration, `npm run demo` still runs the same flow against a local simulation so anyone can try it without accounts.
+**The escrow runs on Stellar testnet.** A Soroban contract custodies the locked XLM, releases it to the vendor on proof of delivery, and refunds the agent on failure or timeout. Deployed contract: [`CB767SYEQDP33JUJGACPTDE6GRDVTFYSJZHDUKHUC35VN6VFUYKBD2HB`](https://stellar.expert/explorer/testnet/contract/CB767SYEQDP33JUJGACPTDE6GRDVTFYSJZHDUKHUC35VN6VFUYKBD2HB) — full transaction evidence is in [`contracts/README.md`](contracts/README.md). Testnet XLM has no value and the adapter refuses mainnet. With no configuration, `npm run demo` still runs the same flow against a local simulation so anyone can try it without accounts.
 
 ## Who it's for
+
+**First customer:** a small business or solo builder whose AI agent buys
+metered data/API calls (weather, FX rates, enrichment, search) under an
+owner-set budget. Today that agent either holds an unrestricted wallet —
+one bad loop or compromised prompt can drain it — or a human approves
+every call. SALT is the middle path: the owner pre-approves vendors,
+per-call and per-day caps, and a delivery rule; the agent then buys
+autonomously, but money only moves when the vendor actually delivers.
 
 - **AI-agent builders** who want an explicit, capped purchase flow instead of giving an agent an unrestricted wallet.
 - **API vendors** who want payment to depend on a pre-agreed response rule.
 - **The owner** who sets the allowed vendors, maximum per call and maximum per UTC day.
+
+## How SALT complements payment rails (x402 / MPP)
+
+x402 and MPP solve *how an agent pays per request* — one payment per API
+call, or a pre-authorised session budget settled in bulk. SALT does not
+replace that rail; it is the **trust layer on top of it**. A plain
+pay-per-call flow pays first and hopes the response is good. SALT locks
+the quoted amount in escrow first, checks the response against the
+agreed delivery rule, then releases — or refunds automatically on
+failure/timeout. Owners also get guardrails (approved vendors, per-call
+and daily caps) that a bare payment rail does not enforce. In a
+production version the escrow release could settle over the same
+x402/MPP-style flow the vendor already accepts.
+
+## How vendors set prices and delivery rules
+
+A vendor publishes a quote (`GET /vendor/price` in the demo): the price,
+the asset, the vendor's Stellar account, and a **delivery rule** — the
+exact response shape that counts as delivered (HTTP status, required
+fields and types; see `src/delivery-rule.js`). The rule is hashed
+(SHA-256 of its canonical form) and that hash is locked into the escrow,
+so neither side can move the goalposts after payment is committed. The
+owner approves a vendor *and its exact rule* in `policy.json`; if a
+vendor changes its price above the cap or alters the rule, the agent
+refuses before any escrow opens. The vendor serves the paid endpoint
+only for a locked escrow matching its price, account, deadline and rule
+hash, and returns the SHA-256 of its raw response bytes, which the
+agent verifies before releasing.
+
+## Trust boundary — precisely
+
+- **The Soroban contract enforces:** custody of the locked XLM, buyer-only
+  release before the deadline, buyer refund anytime / anyone refund after
+  the deadline, a maximum 7-day deadline window (well inside the storage
+  TTL, so a lock can never outlive its record), single settlement
+  (locked → released | refunded, never both), and idempotent creation via
+  a client reference so an ambiguous submission timeout can be recovered
+  by lookup instead of stranding or double-locking funds.
+- **The agent checks delivery off-chain:** status code, escrow ID,
+  response fields/types against the delivery rule, and the response hash.
+  The proof hash stored on release is evidence of *which bytes* were
+  accepted — it is **not** an oracle, not TLSNotary, and not proof the
+  response is true or that the vendor's server produced it.
+- **Owner caps are local policy, not contract-enforced.** `policy.json`
+  limits live in the agent process; a compromised agent host could ignore
+  them. Moving caps on-chain (owner-signed policy the contract checks) is
+  the honest next step, not a current claim.
 
 ## Run it
 
@@ -83,6 +138,14 @@ SALT_ESCROW=stellar npm start             # dashboard flow on testnet
 ```
 
 Keys come from the environment only; no secret belongs in this repo. See [`contracts/README.md`](contracts/README.md) for the contract behavior, deployed evidence and redeploy steps.
+
+**Live-demo fallback:** if testnet/RPC is unavailable during a demo,
+`npm run demo` and `npm start` (without `SALT_ESCROW`) run the identical
+flow against the local simulation, clearly labelled as simulated in the
+UI, and the transaction evidence table in `contracts/README.md` shows
+the recorded testnet runs. The acceptance test is skipped in the default
+`npm test` suite by design — it only runs via `npm run test:escrow`
+against real testnet with funded accounts from `npm run testnet:setup`.
 
 ## Honest limits
 

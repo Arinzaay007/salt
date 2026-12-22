@@ -9,9 +9,12 @@ is in this repo (keys live in a git-ignored `.env`).
 
 ## Deployed evidence (testnet)
 
-- **Contract:** `CBT6YILLY5RVRBSFQWWPDPLRZXPC6EWBLDD2YW26RGCSPTGTNFE2NYM6`
-  ([explorer](https://stellar.expert/explorer/testnet/contract/CBT6YILLY5RVRBSFQWWPDPLRZXPC6EWBLDD2YW26RGCSPTGTNFE2NYM6))
-- **Wasm hash:** `37aab18d4efe2a72281000d3148c3b2bec6557790094fe35fdab35525377df79`
+Current hardened deployment (22 Dec 2026, after Arena review: 7-day
+deadline bound inside storage TTL + idempotent client-ref creation):
+
+- **Contract:** `CB767SYEQDP33JUJGACPTDE6GRDVTFYSJZHDUKHUC35VN6VFUYKBD2HB`
+  ([explorer](https://stellar.expert/explorer/testnet/contract/CB767SYEQDP33JUJGACPTDE6GRDVTFYSJZHDUKHUC35VN6VFUYKBD2HB))
+- **Wasm hash:** `72dba8e03933cc97cf2371413d2d81d523fe0badb8897c2818fd8912dae8292a`
 - **Asset:** native XLM Stellar Asset Contract
   `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
 - **Demo buyer:** `GC5TCXM7XXD4JDJENLMA6NJZRUBDS6SLG7NX4PV2T5DMEFDEYIMQH6DO`
@@ -19,16 +22,16 @@ is in this repo (keys live in a git-ignored `.env`).
 
 | Step | Transaction |
 | --- | --- |
-| Upload wasm | [`f45a07cf…3175f`](https://stellar.expert/explorer/testnet/tx/f45a07cf46f328ade4a1d94c7f925be0a3ebe76bccbadf0243b457357c93175f) |
-| Deploy contract | [`ebd762bb…05038a3`](https://stellar.expert/explorer/testnet/tx/ebd762bb2c9f8ea63780d295e6bec13d7f3db3f56092e8de05a0b54fa05038a3) |
-| Acceptance escrow 1: lock 0.001 XLM | [`da7eed16…73da2`](https://stellar.expert/explorer/testnet/tx/da7eed16991d7be9db32c8b27ad609c398deda58d25cfeccc79a50e53b973da2) |
-| Acceptance escrow 1: release to vendor | [`c6c14629…48659`](https://stellar.expert/explorer/testnet/tx/c6c1462980c7eac78a902a06439fea4e1a87710cca359a415ce5d2c0ffb48659) |
-| Acceptance escrow 2: lock 0.001 XLM | [`56c9abbf…db35c9`](https://stellar.expert/explorer/testnet/tx/56c9abbfcbd541f2cdb156efa8bafab8ace22d582dc6540b2eba68dcccdb35c9) |
-| Acceptance escrow 2: refund to buyer | [`96df2f32…bda90e`](https://stellar.expert/explorer/testnet/tx/96df2f32223808cc4638359af9d34c5cadbcad879010cbcd2b9c4cb7f2bda90e) |
-| App escrow 3: lock 0.05 XLM (dashboard flow) | [`4ab3c072…447c`](https://stellar.expert/explorer/testnet/tx/4ab3c0721a1435d3297eaf038ed82c6236efb6f4e57f6f74ae550a44b376447c) |
-| App escrow 3: release on delivered quote | [`5fcc5de4…fc3a35`](https://stellar.expert/explorer/testnet/tx/5fcc5de4d05fc6ce7a3a804da4a3e7800702ae126e6cf5c99269dafc80fc3a35) |
-| App escrow 4: lock 0.05 XLM | [`86c76f33…b235e`](https://stellar.expert/explorer/testnet/tx/86c76f33bd2fb90ac601adde668a5f1dff2544ac013ae8ac396b892ccd3b235e) |
-| App escrow 4: refund on vendor failure | [`c703d67e…14e8e2c5afcf83be014`](https://stellar.expert/explorer/testnet/tx/c703d67ed7a550fea69c9d39e447e2c7b759304fd40b8e89ae2c5afcf83be014) |
+| Upload wasm | [`5a129ef1…dee8c4`](https://stellar.expert/explorer/testnet/tx/5a129ef16e558f167f41ef246e3a9db3a9b735505958fe0e1955152415dee8c4) |
+| Deploy contract | [`2fa60f95…5341`](https://stellar.expert/explorer/testnet/tx/2fa60f9575e228702609b94fef39fd33b89665edfc9833fa02e3e5322fdc5341) |
+| Acceptance escrow 1: lock 0.001 XLM | [`85b4222f…4699e`](https://stellar.expert/explorer/testnet/tx/85b4222f51bead01d072babf4d190bd71e9919380bbd028c275c9eed31b4699e) |
+| Acceptance escrow 1: release to vendor | [`24b1d22d…71f77`](https://stellar.expert/explorer/testnet/tx/24b1d22dfe4ae0dd72e9ee27d337a79c799cfcd9782cf0d1e7d0dd0c91571f77) |
+| Acceptance escrow 2: lock 0.001 XLM | [`95cd46ed…8bdf`](https://stellar.expert/explorer/testnet/tx/95cd46ed66bf31deb55ff785fabea86ab1fe89c337bd4a3808a2d4a00f458bdf) |
+| Acceptance escrow 2: refund to buyer | [`37a405b3…405e`](https://stellar.expert/explorer/testnet/tx/37a405b3bc0233bb3879d8e6c3128a9e9462cdb3d2cba9cb250cd16e64eb405e) |
+
+Previous deployment (pre-hardening, same day, kept for provenance):
+contract `CBT6YILLY5RVRBSFQWWPDPLRZXPC6EWBLDD2YW26RGCSPTGTNFE2NYM6`, with lock/release and lock/refund evidence in git
+history. The adapter and `.env` now point at the hardened contract.
 
 Testnet resets wipe accounts and contracts; if these links stop resolving,
 redeploy with the steps below and update this table.
@@ -36,15 +39,27 @@ redeploy with the steps below and update this table.
 ## Contract behavior
 
 ```rust
-create(buyer, vendor, amount /* stroops */, rule_hash /* BytesN<32> */, deadline /* unix secs */) -> Escrow
+create(buyer, vendor, amount /* stroops */, rule_hash /* BytesN<32> */,
+       deadline /* unix secs, max 7 days out */, client_ref /* BytesN<32> */) -> Escrow
 release(id, proof_hash) -> Escrow   // buyer only, while locked, before deadline
 refund(id, reason) -> Escrow        // buyer anytime; anyone after deadline
 get(id) -> Option<Escrow>           // read-only, no auth
+get_by_ref(client_ref) -> Option<Escrow>  // recovery lookup, read-only
 ```
 
 - `create` authenticates the buyer and transfers the amount from buyer to
-  the contract (native XLM SAC). Zero amounts, past deadlines and
-  buyer == vendor are rejected.
+  the contract (native XLM SAC). Zero/negative amounts, past deadlines,
+  deadlines more than **7 days** out and buyer == vendor are rejected.
+  The 7-day bound sits well inside the escrow entries' storage TTL
+  (extended to 518,400 ledgers, ~30 days), so a locked escrow can never
+  outlive its record and need restoration before settlement.
+- `create` is **idempotent by `client_ref`**: the buyer picks a random
+  32-byte reference before submitting; repeating create with the same ref
+  and identical terms returns the existing escrow without transferring
+  again (different terms are rejected), and `get_by_ref` recovers it
+  read-only. This closes the ambiguous-submission hole: if confirmation
+  times out after the lock landed, the adapter looks the escrow up by ref
+  instead of stranding it untracked or double-locking on retry.
 - An escrow settles exactly once: `locked → released | refunded`.
   Double-settlement returns `NotLocked` (adapter code `NOT_LOCKED`).
 - `release` pays the recorded vendor and stores the proof hash (SHA-256 of
