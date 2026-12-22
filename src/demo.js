@@ -1,30 +1,40 @@
-// One-command demo: start the vendor API, run the agent scenarios, stop.
-// Judges should never need two terminals to see SALT work.
-import { spawn } from "node:child_process";
+// npm run demo: every way a purchase can end, printed step by step. Runs in
+// memory on a free port, so it can be repeated and does not touch data/.
+// Exits with code 1 if any of them ends in the wrong place.
+import { join } from "node:path";
+import { startSalt } from "./app.js";
+import { toStroops } from "./money.js";
+import { loadPolicy } from "./policy.js";
 
-const server = spawn(process.execPath, ["src/server.js"], { stdio: "inherit" });
-const stop = () => { if (!server.killed) server.kill(); };
-process.on("SIGINT", () => { stop(); process.exit(130); });
+const policy = loadPolicy(join(import.meta.dirname, "../policy.json"));
+const lowLimit = { ...policy, maxPerCall: toStroops("0.01") };
 
-async function waitForVendor() {
-  for (let i = 0; i < 50; i++) {
-    try {
-      const r = await fetch("http://localhost:8787/price");
-      if (r.ok) return;
-    } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 100));
+const scenarios = [
+  { title: "The vendor delivers", mode: "ok", expected: "released" },
+  { title: "The vendor fails", mode: "fail", expected: "refunded" },
+  { title: "The vendor stays silent", mode: "silent", expected: "refunded" },
+  { title: "The price is over the owner's limit per call", mode: "ok", expected: "blocked", policy: lowLimit },
+  { title: "The price is over the owner's limit per day", mode: "ok", expected: "blocked", policy: { ...policy, maxPerDay: toStroops("0.04") } },
+];
+
+const print = (label, text) => console.log(`   ${label.padEnd(9)} ${text}`);
+let surprises = 0;
+
+for (const [index, { title, mode, expected, ...options }] of scenarios.entries()) {
+  const salt = await startSalt({ policy, ...options });
+  if (index === 0) {
+    console.log("SALT demo");
+    console.log(salt.backend === "local" ? "Simulated escrow. Nothing here is on Stellar." : `Escrow: ${salt.backend}`);
   }
-  throw new Error("vendor API did not start on http://localhost:8787");
+  console.log(`\n${index + 1}. ${title}`);
+  const { outcome, message } = await salt.agent.buy({ mode, onStep: print });
+  print(outcome, message);
+  if (outcome !== expected) {
+    print("WRONG", `expected ${expected}`);
+    surprises += 1;
+  }
+  await salt.close();
 }
 
-try {
-  await waitForVendor();
-  const agent = spawn(process.execPath, ["src/agent.js"], { stdio: "inherit" });
-  const code = await new Promise((resolve) => agent.on("close", resolve));
-  stop();
-  process.exit(code ?? 1);
-} catch (err) {
-  console.error(`demo failed: ${err.message}`);
-  stop();
-  process.exit(1);
-}
+console.log(surprises ? `\n${surprises} of ${scenarios.length} ended in the wrong place.` : `\nAll ${scenarios.length} ended where they should.`);
+process.exitCode = surprises ? 1 : 0;
