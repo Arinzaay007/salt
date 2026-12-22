@@ -1,0 +1,15 @@
+{
+  "maxPerCall": "0.10",
+  "maxPerDay": "0.25",
+  "approvedVendors": [
+    {
+      "name": "Demo quote API",
+      "account": "demo-vendor",
+      "deliveryRule": {
+        "status": 200,
+        "equals": { "symbol": "XLM-USD" },
+        "types": { "price": "number", "asOf": "string" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+node_modules/
+
+# Escrows and purchase records written by `npm start`
+data/
+
+# Keys and local settings never go in the repo
+.env
+.env.*
+!.env.example
+
+# Rust build output
+target/
