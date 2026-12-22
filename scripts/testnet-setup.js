@@ -10,6 +10,10 @@ import { Keypair } from "@stellar/stellar-sdk";
 const FRIENDBOT = "https://friendbot.stellar.org";
 
 async function fund(publicKey) {
+  // Friendbot creates the account; if it already exists (re-running setup),
+  // friendbot returns HTTP 400 — that is fine, the account is already funded.
+  const account = await fetch(`https://horizon-testnet.stellar.org/accounts/${publicKey}`);
+  if (account.ok) return;
   const res = await fetch(`${FRIENDBOT}/?addr=${encodeURIComponent(publicKey)}`);
   if (!res.ok) throw new Error(`friendbot failed for ${publicKey}: HTTP ${res.status}`);
 }
