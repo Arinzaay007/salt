@@ -5,7 +5,7 @@
   "description": "SALT (Secure Agent Lock Trust): pay-on-proof escrow for AI agents on Stellar",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": "22.x"
   },
   "scripts": {
     "start": "node src/server.js",
