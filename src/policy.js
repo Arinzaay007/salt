@@ -7,7 +7,11 @@ import { nowSeconds, utcDay } from "./time.js";
 
 /** Reads and checks policy.json. A missing or misspelt limit stops the app; it never means "no limit". */
 export function loadPolicy(file) {
-  const raw = JSON.parse(readFileSync(file, "utf8"));
+  return parsePolicy(JSON.parse(readFileSync(file, "utf8")));
+}
+
+/** Checks an already-parsed policy object (serverless bundles import the JSON). */
+export function parsePolicy(raw) {
   const amount = (field) => {
     try {
       return toStroops(raw[field]);
