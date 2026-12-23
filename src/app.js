@@ -75,7 +75,7 @@ export async function startSalt({
     await closed;
   }
 
-  return { url, backend: escrow.backend, escrowStore: escrow, agent, journal, close };
+  return { app, url, backend: escrow.backend, escrowStore: escrow, agent, journal, close };
 }
 
 function listen(app, port) {
