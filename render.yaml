@@ -1,0 +1,16 @@
+# SALT on Render — simulated escrow demo.
+# No SALT_ESCROW env var: the public deployment always runs local
+# simulated mode (no wallet, no Stellar transaction, no real XLM).
+# State in data/ is ephemeral on Render's free plan and resets on
+# restart/redeploy; the real testnet proof is in the README hashes.
+services:
+  - type: web
+    name: salt
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/state
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

@@ -74,7 +74,7 @@ export async function startSalt({
 }
 function listen(app, port) {
   return new Promise((resolve, reject) => {
-    const server = app.listen(port);
+    const server = app.listen(port, "0.0.0.0");
     server.once("error", reject);
     server.once("listening", () => {
       server.off("error", reject);
